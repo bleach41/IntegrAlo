@@ -17,7 +17,10 @@
     ".": {
       "release-type": "node",
       "package-name": "integralo",
-      "initial-version": "0.1.0"
+      "initial-version": "0.1.0",
+      "extra-files": [
+        { "type": "json", "path": "apps/client/app.json", "jsonpath": "$.expo.version" }
+      ]
     }
   }
 }
