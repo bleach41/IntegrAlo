@@ -1,6 +1,7 @@
 import { ChildProcess, spawn } from 'node:child_process';
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { connect as tcpConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { identityMessage, nodeTopic, parsePairingPayload } from '@integralo/contract';
@@ -22,6 +23,8 @@ const PREFIX = 'integralo-e2e';
 const PORT = 4199;
 /** Telemetry timeout of the core under test: short, so a silent node is detected quickly. */
 const SILENCE_MS = 8000;
+/** Real-time heartbeat of the core under test: short, so a dead client is dropped quickly. */
+const WS_HEARTBEAT_MS = 1000;
 const API = `http://localhost:${PORT}/api`;
 const SIM_ID = 'sim-e2e002';
 const MUTE_ID = 'sim-mute01';
@@ -110,6 +113,7 @@ async function main(): Promise<void> {
     INTEGRALO_MQTT_URL: BROKER,
     INTEGRALO_TOPIC_PREFIX: PREFIX,
     INTEGRALO_TELEMETRY_TIMEOUT_MS: String(SILENCE_MS),
+    INTEGRALO_WS_HEARTBEAT_MS: String(WS_HEARTBEAT_MS),
   });
   let sim: ChildProcess | undefined;
   let tank: ChildProcess | undefined;
@@ -225,6 +229,26 @@ async function main(): Promise<void> {
       setTimeout(() => resolve(-1), 8000);
     });
     check('WebSocket without authentication is closed', closeCode === 4001, `code ${closeCode}`);
+    // Heartbeat: the client learns its period and hears it, so a silent death can be detected.
+    check('auth reply tells the heartbeat period', wsAuth?.data.heartbeatMs === WS_HEARTBEAT_MS, `${wsAuth?.data.heartbeatMs} ms`);
+    const beatsBefore = wsEvents.filter((e) => e.event === 'heartbeat').length;
+    await sleep(WS_HEARTBEAT_MS * 2.5);
+    const beats = wsEvents.filter((e) => e.event === 'heartbeat').length - beatsBefore;
+    check('heartbeat pushed to a signed-in client', beats >= 2, `${beats} in ${WS_HEARTBEAT_MS * 2.5} ms`);
+    // A client that never answers the protocol pings (a phone that left the Wi-Fi) is dropped
+    // within two heartbeats, well before the 5 s authentication timeout.
+    const droppedAfter = await new Promise<number>((resolve) => {
+      const raw = tcpConnect(PORT, 'localhost');
+      let upgradedAt = 0;
+      raw.on('connect', () =>
+        raw.write('GET /api/ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'));
+      raw.on('data', (chunk) => { if (!upgradedAt && chunk.toString().startsWith('HTTP/1.1 101')) upgradedAt = Date.now(); });
+      raw.on('close', () => resolve(upgradedAt ? Date.now() - upgradedAt : -1));
+      raw.on('error', () => undefined);
+      setTimeout(() => { raw.destroy(); resolve(-2); }, 10_000);
+    });
+    check('client that stops answering pings is dropped', droppedAfter > 0 && droppedAfter < 4000, `${droppedAfter} ms`);
 
     // RF-05: threshold alarm with its three moments
     const configs = (await http('GET', `/nodes/${SIM_ID}/alarm-configs`)).data as any[];

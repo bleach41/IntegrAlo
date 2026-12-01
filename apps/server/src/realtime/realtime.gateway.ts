@@ -1,4 +1,4 @@
-import { OnModuleDestroy } from '@nestjs/common';
+import { Inject, OnModuleDestroy } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -11,18 +11,24 @@ import { AuthUser } from '../auth/auth.decorators';
 import { AuthService } from '../auth/auth.service';
 import { PERMISSIONS, hasPermission } from '../auth/permissions';
 import { BusEvents, EventBus } from '../bus/event-bus';
+import { APP_CONFIG, AppConfig } from '../config';
 
 /** The part of a ws socket used here. */
 interface Socket {
   readyState: number;
   send(data: string): void;
   close(code?: number, reason?: string): void;
+  ping(): void;
+  terminate(): void;
+  on(event: 'pong', listener: () => void): void;
 }
 
 interface Client {
   user?: AuthUser;
   token?: string;
   authTimer?: NodeJS.Timeout;
+  /** Answered the last protocol ping; a client that misses one whole heartbeat is dropped. */
+  alive: boolean;
 }
 
 const OPEN = 1;
@@ -45,16 +51,19 @@ const REQUIRED: Record<keyof BusEvents, string> = {
  * Real-time channel at ws://<host>/api/ws.
  * The token is not sent in the URL (URLs end up in logs): the client must send
  * {"event":"auth","data":{"token":"..."}} within 5 s, or the connection is closed.
- * Afterwards it receives {"event": kind, "data": ...} for every change it may read.
+ * Afterwards it receives {"event": kind, "data": ...} for every change it may read, and a
+ * {"event":"heartbeat"} every few seconds, so it can tell a quiet connection from a dead one.
  */
 @WebSocketGateway({ path: '/api/ws' })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   private readonly clients = new Map<Socket, Client>();
   private readonly revalidate: NodeJS.Timeout;
+  private readonly heartbeat: NodeJS.Timeout;
 
   constructor(
     private readonly auth: AuthService,
     bus: EventBus,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     for (const kind of Object.keys(REQUIRED) as Array<keyof BusEvents>) {
       bus.on(kind, (payload) => this.broadcast(kind, payload));
@@ -62,11 +71,17 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     // A session closed or expired elsewhere also ends its real-time connection.
     this.revalidate = setInterval(() => this.revalidateSessions(), REVALIDATE_MS);
     this.revalidate.unref();
+    this.heartbeat = setInterval(() => this.beat(), config.wsHeartbeatMs);
+    this.heartbeat.unref();
   }
 
   handleConnection(socket: Socket): void {
     const authTimer = setTimeout(() => socket.close(CLOSE_UNAUTHORIZED, 'authentication required'), AUTH_TIMEOUT_MS);
-    this.clients.set(socket, { authTimer });
+    this.clients.set(socket, { authTimer, alive: true });
+    socket.on('pong', () => {
+      const client = this.clients.get(socket);
+      if (client) client.alive = true;
+    });
   }
 
   handleDisconnect(socket: Socket): void {
@@ -77,6 +92,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   /** Open sockets would keep the HTTP server alive and block the shutdown: close them first. */
   onModuleDestroy(): void {
     clearInterval(this.revalidate);
+    clearInterval(this.heartbeat);
     for (const socket of this.clients.keys()) socket.close(CLOSE_GOING_AWAY, 'server shutting down');
     this.clients.clear();
   }
@@ -93,7 +109,25 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     clearTimeout(client.authTimer);
     client.user = user;
     client.token = token as string;
-    this.send(socket, 'auth', { username: user.username, roleId: user.roleId });
+    this.send(socket, 'auth', { username: user.username, roleId: user.roleId, heartbeatMs: this.config.wsHeartbeatMs });
+  }
+
+  /**
+   * Every heartbeat: drops the clients that did not answer the previous ping (a phone that
+   * left the Wi-Fi never closes its socket), pings the rest, and tells the signed-in ones the
+   * connection is alive. Browsers answer pings by themselves but cannot see them, hence the
+   * "heartbeat" message as well.
+   */
+  private beat(): void {
+    for (const [socket, client] of this.clients) {
+      if (!client.alive) {
+        socket.terminate();
+        continue;
+      }
+      client.alive = false;
+      socket.ping();
+      if (client.user) this.send(socket, 'heartbeat', { at: Date.now() });
+    }
   }
 
   private broadcast<K extends keyof BusEvents>(kind: K, payload: BusEvents[K]): void {

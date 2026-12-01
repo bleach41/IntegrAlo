@@ -90,9 +90,16 @@ export type NodeAccess =
       password: string;
     };
 
-/** Messages of the real-time channel (WebSocket /api/ws). */
+/**
+ * Messages of the real-time channel (WebSocket /api/ws).
+ * A connection can die without being closed (Wi-Fi out of range, router off) and then
+ * neither end notices for minutes. So the core sends a heartbeat every `heartbeatMs` (told
+ * in the auth reply) and pings at protocol level: a client that hears nothing for a few
+ * heartbeats knows the connection is dead, and the core drops a client that stops answering.
+ */
 export type RealtimeEvent =
-  | { event: 'auth'; data: { username: string; roleId: string } }
+  | { event: 'auth'; data: { username: string; roleId: string; heartbeatMs?: number } }
+  | { event: 'heartbeat'; data: { at: number } }
   | { event: 'node'; data: NodeInfo }
   | { event: 'telemetry'; data: { nodeId: string; sample: TelemetrySample } }
   | { event: 'command'; data: CommandRecord }
