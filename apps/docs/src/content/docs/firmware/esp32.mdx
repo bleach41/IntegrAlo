@@ -7,11 +7,11 @@ sidebar:
 
 import NodeAnatomy from '../../../components/NodeAnatomy.astro';
 
-:::caution[Aún sin probar en una placa]
-El firmware del ESP32 ya está en el repositorio y compila, pero todavía no se ha probado en una
-placa real. Esta página describe lo que hace según su código y se revisará con la primera placa.
-Mientras tanto, el nodo simulado (`pnpm sim-node`) se comporta como un ESP32 y permite probar la
-plataforma sin placa.
+:::note[Probado en una placa real]
+El firmware se probó el 1 de diciembre de 2026 con un ESP32 DevKit de ELEGOO (USB-C, chip
+USB-serie CP2102): se grabó, se configuró desde el móvil y la plataforma recibió su telemetría y
+confirmó sus órdenes. Sin placa, el nodo simulado (`pnpm sim-node`) se comporta como un ESP32 y
+permite probar la plataforma igual.
 :::
 
 ## Anatomía del nodo
@@ -31,15 +31,22 @@ Hace falta una placa ESP32 DevKit («ESP32 Dev Module»), un cable USB de datos 
 ```
 
 `COM5` es un ejemplo: el puerto de la placa aparece en el Administrador de dispositivos de
-Windows al conectarla. Sin `-Port`, el script solo compila. El firmware se graba una sola vez:
-la red y el servidor se configuran después, desde el móvil.
+Windows al conectarla, en «Puertos (COM y LPT)». Sin `-Port`, el script solo compila. El firmware
+se graba una sola vez: la red y el servidor se configuran después, desde el móvil.
+
+Si la placa aparece con un aviso y sin puerto COM, falta el controlador de su chip USB-serie (está
+escrito junto al conector: CP2102 o CH340). El del CP2102 es de Silicon Labs y, si Windows Update
+no lo encuentra, está en el Catálogo de Microsoft Update como «Silicon Laboratories Inc. Ports».
+Si no aparece nada al conectarla, el cable solo sirve para cargar: hace falta uno de datos.
 
 ## Ponerlo en marcha
 
 1. **La placa abre su propia red.** Sin configuración, crea la red Wi-Fi abierta
    `IntegrAlo-xxxxxx` y el LED parpadea lento.
-2. **Conecta el móvil a esa red.** Se abre sola una página de configuración. Si no aparece, abre
-   cualquier dirección en el navegador.
+2. **Conecta el móvil a esa red.** En muchos móviles se abre sola una página de configuración.
+   Si no aparece, desactiva los datos móviles y abre `http://192.168.4.1` en el navegador (con
+   `http://` delante). Algunos móviles la ofrecen en los detalles de la red, como «Administrar
+   router».
 3. **Rellena la página.** Elige tu red Wi-Fi de la lista y escribe su contraseña. Después indica
    la dirección del servidor, el puerto y la cuenta de los nodos, que aparecen en el «Panel del
    servidor IntegrAlo» del PC.

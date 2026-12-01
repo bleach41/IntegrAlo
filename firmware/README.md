@@ -6,7 +6,7 @@ Firmware en C++ del nodo de temperatura. Está escrito en dos capas, y así el m
 |---|---|---|---|
 | Núcleo portable | `src/core` | Modelo térmico, histéresis, PI sin saltos, estado y su validación, órdenes con confirmación y duplicados, esqueleto MQTT (anuncio, estado, telemetría, Last Will, reconexión) | Solo C++17 y ArduinoJson |
 | Plataforma PC | `src/pc` | MQTT con libmosquitto (viene con Mosquitto), memoria en archivos, línea de órdenes | Windows, Mosquitto |
-| Plataforma ESP32 | `src/esp32` (compila; aún sin probar en una placa) | Wi-Fi, portal de configuración, MQTT con esp-mqtt, memoria no volátil (Preferences/NVS), identidad por MAC, LED de estado y botón BOOT | Núcleo Arduino-ESP32 3.x |
+| Plataforma ESP32 | `src/esp32` (probado en una placa el 01/12/2026) | Wi-Fi, portal de configuración, MQTT con esp-mqtt, memoria no volátil (Preferences/NVS), identidad por MAC, LED de estado y botón BOOT | Núcleo Arduino-ESP32 3.x |
 
 El núcleo no sabe en qué máquina corre. Lo que necesita de ella se resume en tres interfaces de `src/core/platform.h`:
 
@@ -86,6 +86,10 @@ Hacen falta `arduino-cli` (en `.tools\arduino-cli` o en el PATH) y el núcleo Ar
 El script arma en `build\esp32\IntegrAlo` un *sketch* de Arduino con `src/core` y `src/esp32`. Así los dos destinos usan siempre los mismos archivos del núcleo. Esa carpeta también se puede abrir en el Arduino IDE, instalando allí ArduinoJson 7.4.3. Tras grabar, el Monitor Serie a 115200 baudios muestra el registro.
 
 Probado el 16/11 con arduino-cli 1.5.1 y el núcleo 3.3.12, placa «ESP32 Dev Module»: compila sin avisos. El programa ocupa 1 118 936 bytes, el 85 % de los 1,25 MB que la tabla de particiones por defecto reserva para la aplicación, y las variables globales usan 48 KB de RAM (14 %). Si en el futuro no cabe, se puede pasar a una tabla de particiones con más espacio para la aplicación (`--fqbn esp32:esp32:esp32:PartitionScheme=huge_app`), a costa de perder la actualización por red (OTA), que hoy no se usa.
+
+Probado en una placa real el 30/11 y el 01/12/2026: ESP32 DevKit de ELEGOO con USB-C y puente USB-serie CP2102 (chip ESP32-D0WD-V3, revisión 3.1), alimentado por el USB del PC. Se grabó con `-Port COM8`, se configuró con el portal desde un móvil y la plataforma lo registró como `esp32-cd7270`. Superó las pruebas P1 a P4 de la tesis: telemetría, órdenes confirmadas, reconexión con la misma identidad y pérdida de comunicación.
+
+Windows Update no siempre trae el controlador del CP2102. Sin él, la placa aparece en el Administrador de dispositivos como «CP2102 USB to UART Bridge Controller» con un aviso y sin puerto COM. El controlador oficial de Silicon Labs («Silicon Laboratories Inc. Ports») está también en el Catálogo de Microsoft Update; se instala desde el Administrador de dispositivos con «Actualizar controlador» → «Examinar mi PC». Las placas con chip CH340 usan otro controlador.
 
 ## Decisiones
 

@@ -36,6 +36,15 @@ El botón **¿Y si se cae la conexión?** muestra qué pasa cuando la placa pier
 - Al volver, el nodo **se anuncia de nuevo** con una sesión limpia: la orden perdida no le llega
   nunca, así que no se aplica tarde.
 
+Si el corte es silencioso (la placa sigue encendida pero no llega al servidor), el broker la da
+por perdida cuando pasan 15 s sin noticias suyas, porque el nodo le envía un latido cada 10 s.
+En la prueba con un ESP32 real, la alarma de pérdida de comunicación saltó a los 16,6 s.
+
+La app vigila también su propia conexión con el servidor: el núcleo le envía un latido cada 10 s
+y, si pasan 25 s sin recibir nada, la app muestra **«Sin conexión»** en lugar de datos congelados
+y reintenta sola. Que el móvil pierda la conexión no genera ninguna alarma: las alarmas son de los
+nodos.
+
 Los mensajes de ejemplo del diagrama se comprueban contra el contrato de la plataforma cada vez
 que se construye esta web, así que tienen siempre la forma exacta que espera el núcleo. La lista
 completa de temas está en la [referencia del contrato MQTT](../../referencia/contrato-mqtt/).
