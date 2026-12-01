@@ -3,7 +3,7 @@
     "name": "IntegrAlo",
     "slug": "integralo",
     "scheme": "integralo",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -37,7 +37,9 @@
     "android": {
       "package": "cu.cujae.integralo",
       "versionCode": 2,
-      "permissions": ["android.permission.CAMERA"],
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#047857",
         "foregroundImage": "./assets/android-icon-foreground.png",
