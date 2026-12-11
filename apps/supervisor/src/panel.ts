@@ -1,6 +1,7 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { buildPairingPayload, type ServerHealth } from '@integralo/contract';
 import qrcode from 'qrcode-generator';
+import type { HostAddress } from './net';
 import { panelPage } from './panel-page';
 import type { ManagedProcess } from './process';
 
@@ -10,7 +11,8 @@ export interface PanelContext {
   brokerPort: number;
   broker: ManagedProcess;
   core: ManagedProcess;
-  hosts: () => string[];
+  /** Addresses of this computer, local network first (see net.ts). */
+  hosts: () => HostAddress[];
   nodeAccount: { username: string; password: string };
   logs: () => string[];
   startedAt: number;
@@ -85,16 +87,18 @@ export interface PanelStatus {
   supervisorUptimeS: number;
   broker: ComponentStatus & { port: number };
   core: ComponentStatus & { port: number; health: ServerHealth | null };
-  addresses: string[];
+  /** Local network first; the page adds the app port for phones and shows the first `lan` one for nodes. */
+  hosts: HostAddress[];
   appUrl: string;
   qrSvg: string | null;
-  nodeAccount: { username: string; password: string; port: number; hosts: string[] };
+  nodeAccount: { username: string; password: string; port: number };
   logs: string[];
 }
 
 async function status(ctx: PanelContext): Promise<PanelStatus> {
   const health = await coreHealth(ctx.httpPort);
   const hosts = ctx.hosts();
+  const addresses = hosts.map((h) => `${h.address}:${ctx.httpPort}`);
   const component = (p: ManagedProcess): ComponentStatus => ({
     state: p.state,
     pid: p.pid ?? null,
@@ -105,12 +109,12 @@ async function status(ctx: PanelContext): Promise<PanelStatus> {
     supervisorUptimeS: Math.round((Date.now() - ctx.startedAt) / 1000),
     broker: { ...component(ctx.broker), port: ctx.brokerPort },
     core: { ...component(ctx.core), port: ctx.httpPort, health },
-    addresses: hosts.map((h) => `${h}:${ctx.httpPort}`),
+    hosts,
     appUrl: `http://localhost:${ctx.httpPort}`,
     qrSvg: health
-      ? qrSvg(buildPairingPayload({ name: health.name, publicKey: health.publicKey, addresses: hosts.map((h) => `${h}:${ctx.httpPort}`) }))
+      ? qrSvg(buildPairingPayload({ name: health.name, publicKey: health.publicKey, addresses }))
       : null,
-    nodeAccount: { ...ctx.nodeAccount, port: ctx.brokerPort, hosts },
+    nodeAccount: { ...ctx.nodeAccount, port: ctx.brokerPort },
     logs: ctx.logs(),
   };
 }

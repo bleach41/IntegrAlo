@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { findMosquittoDir, prepareBroker } from './broker';
 import { ChildrenRecord, stopLeftovers } from './leftovers';
-import { isPortFree, lanAddresses, waitForPort } from './net';
+import { hostAddresses, isPortFree, lanAddresses, waitForPort } from './net';
 import { printPairingWhenReady } from './pairing';
 import { startPanel } from './panel';
 import { ManagedProcess } from './process';
@@ -153,7 +153,7 @@ async function main(): Promise<void> {
     brokerPort: settings.brokerPort,
     broker,
     core,
-    hosts: lanAddresses,
+    hosts: hostAddresses,
     nodeAccount: settings.nodes,
     logs: () => recentLog,
     startedAt: Date.now(),
@@ -179,7 +179,8 @@ function printWelcome(httpPort: number, brokerPort: number, nodes: { username: s
   const hosts = lanAddresses();
   log('[supervisor] IntegrAlo is starting.');
   log(`[supervisor]   Open the app:  http://localhost:${httpPort}${hosts.map((h) => `  or  http://${h}:${httpPort}`).join('')}`);
-  log(`[supervisor]   Nodes connect to MQTT port ${brokerPort} on ${hosts.join(', ') || 'this computer'}`);
+  const lan = hostAddresses().find((h) => h.kind === 'lan');
+  log(`[supervisor]   Nodes connect to MQTT port ${brokerPort} on ${lan ? `${lan.address} (local network, ${lan.adapter})` : 'this computer'}`);
   log(`[supervisor]   Node account:  ${nodes.username} (password in settings.json)`);
 }
 
