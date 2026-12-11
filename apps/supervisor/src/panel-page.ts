@@ -59,7 +59,7 @@ pre { margin:0; max-height:320px; overflow:auto; font:12px/1.55 ui-monospace, Co
 .hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
 #addresses div, #node-other div { font-family:ui-monospace, Consolas, monospace; font-size:13px; }
 #addresses .other, #node-other { color:var(--muted); }
-#addresses small, #node-other small { font-family:system-ui, "Segoe UI", sans-serif; }
+#addresses small, #node-other small, #node-other div:first-child { font-family:system-ui, "Segoe UI", sans-serif; }
 .node-host { display:flex; align-items:center; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 .card .hint.after { margin:4px 0 0; font-size:12px; }
 </style>
