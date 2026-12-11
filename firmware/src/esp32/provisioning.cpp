@@ -16,6 +16,29 @@ namespace {
 
 constexpr const char* NS = "integralo-cfg";
 const IPAddress AP_IP(192, 168, 4, 1);
+constexpr const char* PORTAL_HOST = "192.168.4.1";
+constexpr const char* PORTAL_URL = "http://192.168.4.1/";
+/** The MQTT port of the nodes, the one the form proposes; the web app uses another (4100). */
+constexpr long MQTT_PORT = 1883;
+constexpr long APP_PORT = 4100;
+
+/**
+ * Addresses that phones and computers fetch to learn whether a network has Internet. A
+ * redirect instead of the expected answer tells them the network has a captive portal, and
+ * they open it. Any other path is redirected too (onNotFound); these are listed so that
+ * none of them can ever be served by another handler.
+ */
+constexpr const char* CONNECTIVITY_CHECKS[] = {
+    "/generate_204",              // Android, ChromeOS (connectivitycheck.gstatic.com and others)
+    "/gen_204",                   // Android (some manufacturers)
+    "/hotspot-detect.html",       // iOS, macOS (captive.apple.com)
+    "/library/test/success.html", // older iOS
+    "/connecttest.txt",           // Windows 10/11 (www.msftconnecttest.com)
+    "/redirect",                  // Windows, after detecting the portal
+    "/ncsi.txt",                  // older Windows (www.msftncsi.com)
+    "/canonical.html",            // Firefox (detectportal.firefox.com)
+    "/success.txt",               // Firefox
+};
 
 WebServer server(80);
 DNSServer dns;
@@ -45,6 +68,13 @@ std::string arg(const char* name) {
 }
 
 std::string str(Preferences& p, const char* key) { return p.getString(key, "").c_str(); }
+
+/** Sends the phone to the portal page. Never cached: the check must reach the board again. */
+void redirectToPortal() {
+  server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  server.sendHeader("Location", PORTAL_URL);
+  server.send(302, "text/plain", "");
+}
 
 }  // namespace
 
@@ -121,24 +151,30 @@ void ConfigPortal::begin(const std::string& apName, const std::string& nodeId, c
   WiFi.mode(WIFI_AP_STA);
   WiFi.disconnect();
   scan();
-  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
+  // DHCP gives the phone the board as gateway and as its only DNS server (last argument).
+  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0), IPAddress(192, 168, 4, 2), AP_IP);
   WiFi.softAP(apName_.c_str());  // open network, only while the portal is active
+  // DHCP option 114 (RFC 8910): Android 11+ and iOS 14+ learn the portal address directly.
+  WiFi.AP.enableDhcpCaptivePortal();
 
   // Every name resolves to the board, so the phone's captive-portal check lands on the form.
   dns.setErrorReplyCode(DNSReplyCode::NoError);
   dns.start(53, "*", AP_IP);
 
-  server.on("/", HTTP_GET, [this]() { handleRoot(); });
+  for (const char* path : CONNECTIVITY_CHECKS) server.on(path, HTTP_ANY, redirectToPortal);
+  server.on("/", HTTP_GET, [this]() {
+    // "/" of another name (e.g. captive.apple.com/) goes to the portal's own address, so
+    // the page the phone shows and its links always use 192.168.4.1.
+    if (server.hostHeader() != PORTAL_HOST) return redirectToPortal();
+    handleRoot();
+  });
   server.on("/save", HTTP_POST, [this]() { handleSave(); });
   server.on("/scan", HTTP_GET, [this]() {
     scan();
     server.sendHeader("Location", "/");
     server.send(302, "text/plain", "");
   });
-  server.onNotFound([]() {
-    server.sendHeader("Location", "http://192.168.4.1/");
-    server.send(302, "text/plain", "");
-  });
+  server.onNotFound(redirectToPortal);
   server.begin();
 }
 
@@ -201,8 +237,8 @@ std::string ConfigPortal::form(const std::string& error) const {
        (hasWifiPass ? " placeholder=\"Sin cambios\"" : "") +
        "></label></fieldset>"
        "<fieldset><legend>Servidor IntegrAlo</legend><p><small>Los datos están en el «Panel del servidor IntegrAlo» del PC.</small></p>"
-       "<label>Dirección del servidor <small>(IP del PC, p. ej. 192.168.1.10)</small><input name=\"host\" inputmode=\"url\" autocapitalize=\"none\" value=\"" +
-       escapeHtml(current_.serverHost) + "\"></label><label>Puerto<input name=\"port\" inputmode=\"numeric\" value=\"" +
+       "<label>Dirección del servidor <small>(la marcada «Red local» en el panel, p. ej. 192.168.1.10)</small><input name=\"host\" inputmode=\"url\" autocapitalize=\"none\" value=\"" +
+       escapeHtml(current_.serverHost) + "\"></label><label>Puerto de los nodos (MQTT) <small>(normalmente 1883; no es el 4100 de la aplicación)</small><input name=\"port\" inputmode=\"numeric\" placeholder=\"1883\" value=\"" +
        std::to_string(current_.serverPort) + "\"></label><label>Usuario de los nodos<input name=\"user\" autocapitalize=\"none\" value=\"" +
        escapeHtml(current_.mqttUser) + "\"></label><label>Contraseña de los nodos<input name=\"mpass\" type=\"password\"" +
        (hasMqttPass ? " placeholder=\"Sin cambios\"" : "") + "></label></fieldset><button type=\"submit\">Guardar y conectar</button></form>";
@@ -220,7 +256,8 @@ void ConfigPortal::handleSave() {
   // An empty password field keeps the saved one only for the same network or account.
   next.wifiPassword = !wpass.empty() || next.wifiSsid != current_.wifiSsid ? wpass : current_.wifiPassword;
   next.serverHost = arg("host");
-  const long port = std::strtol(arg("port").c_str(), nullptr, 10);
+  const std::string portText = arg("port");
+  const long port = portText.empty() ? MQTT_PORT : std::strtol(portText.c_str(), nullptr, 10);
   next.mqttUser = arg("user");
   next.mqttPassword = !mpass.empty() || next.mqttUser != current_.mqttUser ? mpass : current_.mqttPassword;
   next.verified = false;
@@ -229,6 +266,7 @@ void ConfigPortal::handleSave() {
   if (next.wifiSsid.empty()) error = "Elige una red Wi-Fi o escribe su nombre.";
   else if (next.serverHost.empty()) error = "Escribe la dirección del servidor.";
   else if (port < 1 || port > 65535) error = "El puerto debe ser un número entre 1 y 65535.";
+  else if (port == APP_PORT) error = "4100 es el puerto de la aplicación. Los nodos usan el puerto MQTT que muestra el panel del servidor, normalmente 1883.";
   else if (next.mqttUser.empty() || next.mqttPassword.empty()) error = "Escribe el usuario y la contraseña de los nodos.";
   if (!error.empty()) {
     server.send(200, "text/html; charset=utf-8", form(error).c_str());
