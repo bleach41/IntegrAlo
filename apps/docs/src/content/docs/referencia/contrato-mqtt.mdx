@@ -1,6 +1,6 @@
 ---
 title: Contrato MQTT
-description: Temas MQTT entre el servidor y los nodos.
+description: Temas y mensajes MQTT entre el servidor y los nodos.
 sidebar:
   order: 1
 ---
@@ -24,8 +24,117 @@ coincide con lo que usa la plataforma.
 
 ## Identificador del nodo
 
-Letras minúsculas, cifras y guiones, de 3 a 64 caracteres, empezando por letra o cifra.
+Letras minúsculas, cifras y guiones, de 3 a 64 caracteres, empezando por letra o cifra. El
+firmware del ESP32 lo forma con `esp32-` y los tres últimos bytes de su dirección MAC, por ejemplo
+`esp32-cd7270`, así que no cambia al reiniciar ni al reconfigurar la placa.
 
-:::note[Página en preparación]
-Falta el formato de cada mensaje.
-:::
+## Formato de los mensajes
+
+Todos los mensajes son JSON, salvo `status`, que es texto plano. El servidor valida cada mensaje
+que llega con los esquemas de `packages/contract/src/messages.ts` y descarta los que no cumplen.
+Los ejemplos son del módulo de temperatura.
+
+### `announce`: el nodo se presenta
+
+Del nodo al servidor, retenido. Se publica en cada conexión y reconexión.
+
+```json
+{ "nodeId": "esp32-cd7270", "module": "temperature", "fw": "0.1.0-esp32", "uptimeMs": 4210 }
+```
+
+| Campo | Significado |
+| --- | --- |
+| `nodeId` | Identificador del nodo; debe coincidir con el del tema. |
+| `module` | Módulo al que pertenece, el `id` de su manifiesto. |
+| `fw` | Versión del firmware. |
+| `uptimeMs` | Milisegundos desde que arrancó el nodo. |
+
+Un nodo que se anuncia por primera vez queda **pendiente de aprobación**: el servidor no guarda sus
+lecturas ni le envía órdenes hasta que alguien de ingeniería lo aprueba.
+
+### `status`: en línea o fuera de línea
+
+Del nodo al servidor, retenido. El texto es `online` u `offline`. El nodo publica `online` al
+conectarse y deja `offline` como último mensaje (*Last Will*): si se apaga o pierde la red, el
+broker lo publica en su nombre. Al apagarse de forma ordenada lo publica él mismo.
+
+### `telemetry`: las lecturas
+
+Del nodo al servidor, periódico (cada 2 s por defecto en el módulo de temperatura).
+
+```json
+{
+  "seq": 1532,
+  "uptimeMs": 3064000,
+  "values": { "temperature": 24.3, "setpoint": 24, "output": 100, "mode": "auto", "outdoorTemperature": 31.2 }
+}
+```
+
+| Campo | Significado |
+| --- | --- |
+| `seq` | Número de secuencia; un salto revela lecturas perdidas. |
+| `uptimeMs` | Milisegundos desde que arrancó el nodo. |
+| `values` | Valores por clave de variable del manifiesto: número, texto o verdadero/falso. |
+
+El nodo no tiene un reloj fiable sin Internet: **el servidor pone la hora** al recibir el mensaje.
+Si un nodo aprobado deja de enviar lecturas durante 30 s, el servidor lo da por fuera de línea y
+activa la alarma de pérdida de comunicación, aunque el broker siga viéndolo conectado.
+
+### `cmd`: una orden
+
+Del servidor al nodo, QoS 1, no retenido.
+
+```json
+{ "cmdId": "3f9c2b7e-5d41-4a8e-9b0c-1e2f3a4b5c6d", "type": "set_setpoint", "payload": { "setpoint": 23.5 } }
+```
+
+| Campo | Significado |
+| --- | --- |
+| `cmdId` | Identificador único (UUID) de la orden, para relacionarla con su confirmación. |
+| `type` | Tipo de orden, uno de los `commands` del manifiesto. |
+| `payload` | Valores de la orden, con los campos que declara el manifiesto. |
+
+El servidor comprueba que el usuario tiene permiso para esa orden antes de enviarla. Quien valida
+los valores es el nodo, que conoce sus límites.
+
+### `ack`: la confirmación
+
+Del nodo al servidor, una por orden. Si la acepta, devuelve su estado ya actualizado:
+
+```json
+{ "cmdId": "3f9c2b7e-5d41-4a8e-9b0c-1e2f3a4b5c6d", "result": "accepted", "state": { "mode": "auto", "setpoint": 23.5, "manualOutput": 0 } }
+```
+
+El ejemplo está abreviado: el firmware devuelve también sus parámetros de control y de simulación.
+Si la rechaza, explica el motivo:
+
+```json
+{ "cmdId": "3f9c2b7e-5d41-4a8e-9b0c-1e2f3a4b5c6d", "result": "rejected", "reason": "out_of_range" }
+```
+
+Motivos que usa el firmware: `out_of_range` (valor fuera de los límites), `invalid_payload`
+(valores no válidos), `invalid_range` (mínimo mayor que el máximo) y `unknown_command`.
+
+Con QoS 1 una orden puede llegar dos veces. El nodo recuerda los `cmdId` recientes y, ante un
+duplicado, repite la misma confirmación sin volver a aplicar la orden.
+
+## Ciclo de una orden
+
+Una orden nunca queda en un estado indefinido:
+
+1. **Enviada** (`sent`): el servidor la publica y empieza a contar.
+2. **Confirmada** (`confirmed`) o **rechazada** (`rejected`), según la respuesta del nodo. La app
+   muestra el tiempo que tardó, por ejemplo «Confirmada por el nodo en 180 ms».
+3. **Sin confirmar** (`unconfirmed`), si no llega respuesta en 5 s. Si la confirmación llega
+   después, la auditoría la registra como confirmación tardía.
+
+## Tiempos por defecto
+
+| Parámetro | Valor | Uso |
+| --- | --- | --- |
+| *Keepalive* MQTT | 10 s | El broker detecta un nodo caído en unos 15 s y publica su `offline`. |
+| Espera de la confirmación | 5 s | Después, la orden queda sin confirmar. |
+| Silencio de telemetría | 30 s | Después, el nodo se da por fuera de línea. |
+
+Los dos últimos se pueden cambiar al arrancar el servidor con las variables de entorno
+`INTEGRALO_ACK_TIMEOUT_MS` e `INTEGRALO_TELEMETRY_TIMEOUT_MS`.
