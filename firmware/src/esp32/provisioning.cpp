@@ -15,9 +15,14 @@ namespace integralo {
 namespace {
 
 constexpr const char* NS = "integralo-cfg";
-const IPAddress AP_IP(192, 168, 4, 1);
-constexpr const char* PORTAL_HOST = "192.168.4.1";
-constexpr const char* PORTAL_URL = "http://192.168.4.1/";
+/**
+ * The portal's address is public-looking on purpose: some Android phones ignore a captive
+ * portal whose DNS answer is a private address (192.168.x.x), as protection against DNS
+ * rebinding. The network has no Internet, so no real host is hidden by it (WLED does the same).
+ */
+const IPAddress AP_IP(4, 3, 2, 1);
+constexpr const char* PORTAL_HOST = "4.3.2.1";
+constexpr const char* PORTAL_URL = "http://4.3.2.1/";
 /** The MQTT port of the nodes, the one the form proposes; the web app uses another (4100). */
 constexpr long MQTT_PORT = 1883;
 constexpr long APP_PORT = 4100;
@@ -152,7 +157,7 @@ void ConfigPortal::begin(const std::string& apName, const std::string& nodeId, c
   WiFi.disconnect();
   scan();
   // DHCP gives the phone the board as gateway and as its only DNS server (last argument).
-  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0), IPAddress(192, 168, 4, 2), AP_IP);
+  WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0), IPAddress(4, 3, 2, 2), AP_IP);
   WiFi.softAP(apName_.c_str());  // open network, only while the portal is active
   // DHCP option 114 (RFC 8910): Android 11+ and iOS 14+ learn the portal address directly.
   WiFi.AP.enableDhcpCaptivePortal();
@@ -164,7 +169,7 @@ void ConfigPortal::begin(const std::string& apName, const std::string& nodeId, c
   for (const char* path : CONNECTIVITY_CHECKS) server.on(path, HTTP_ANY, redirectToPortal);
   server.on("/", HTTP_GET, [this]() {
     // "/" of another name (e.g. captive.apple.com/) goes to the portal's own address, so
-    // the page the phone shows and its links always use 192.168.4.1.
+    // the page the phone shows and its links always use 4.3.2.1.
     if (server.hostHeader() != PORTAL_HOST) return redirectToPortal();
     handleRoot();
   });
@@ -212,26 +217,40 @@ void ConfigPortal::scan() {
   }
 }
 
+/**
+ * Same look as the app and the server panel: their green palette, dark or light as the phone
+ * is set, and the IntegrAlo logo (the geometry of scripts/make-icons.py). Everything is inline,
+ * because the portal's network has no Internet; it adds about 4 KB to the firmware.
+ */
+constexpr const char* PAGE_HEAD = R"HTML(<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>IntegrAlo</title><style>
+:root{--bg:#0a110e;--card:#111c17;--line:#1f3029;--ink:#e7f2ec;--muted:#8aa398;--accent:#34d399;--btn:#10b981;--on-btn:#04120c;--danger:#f87171}
+@media (prefers-color-scheme:light){:root{--bg:#f4f8f6;--card:#fff;--line:#d7e3dd;--ink:#0f1d17;--muted:#5b7067;--accent:#059669;--btn:#059669;--on-btn:#fff;--danger:#dc2626}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,"Segoe UI",sans-serif}
+main{max-width:28rem;margin:0 auto;padding:1.2rem 1rem 2rem}header{display:flex;align-items:center;gap:.8rem;margin-bottom:1.1rem}
+header svg{width:44px;height:44px;flex:none}h1{margin:0;font-size:1.4rem;font-weight:600}h1 span{color:var(--accent)}.sub{color:var(--muted);font-size:.9rem}
+fieldset{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 1rem 1rem;margin:0 0 1rem;min-width:0}
+legend{float:left;width:100%;padding:.9rem 0 0;color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}legend+*{clear:both}
+label{display:block;margin-top:.9rem;color:var(--muted);font-size:.9rem}small{font-size:.8rem;opacity:.85}p{margin:.7rem 0}
+input,select{display:block;width:100%;margin-top:.35rem;padding:.7rem .75rem;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}a{color:var(--accent);display:inline-block;margin-top:.5rem;font-size:.9rem;text-decoration:none}
+button{width:100%;margin-top:.4rem;padding:.85rem;font:inherit;font-weight:600;color:var(--on-btn);background:var(--btn);border:0;border-radius:999px}
+.msg{padding:.75rem .9rem;margin:0 0 1rem;border:1px solid var(--danger);border-radius:12px;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+b{color:var(--ink)}</style></head><body><main><header><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="20" fill="url(#g)"/><g stroke="#fff" stroke-width="4.5"><line x1="50" y1="53" x2="50" y2="26"/><line x1="50" y1="53" x2="73.4" y2="66.5"/><line x1="50" y1="53" x2="26.6" y2="66.5"/></g><g fill="#fff"><circle cx="50" cy="53" r="11.5"/><circle cx="50" cy="26" r="7.5"/><circle cx="73.4" cy="66.5" r="7.5"/><circle cx="26.6" cy="66.5" r="7.5"/></g><circle cx="50" cy="53" r="5.2" fill="#0a966b"/></svg><div><h1>Integr<span>Alo</span></h1><div class="sub">)HTML";
+
 std::string ConfigPortal::page(const std::string& body) const {
-  return "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">"
-         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>IntegrAlo</title>"
-         "<style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:0 auto;padding:1rem;line-height:1.4}"
-         "label{display:block;margin-top:.9rem;font-weight:600}small{color:#666;font-weight:400}"
-         "input,select,button{width:100%;box-sizing:border-box;font-size:1rem;padding:.6rem;margin-top:.3rem}"
-         "button{margin-top:1.4rem}.msg{padding:.7rem;border:1px solid #c33;border-radius:.4rem;margin:.8rem 0}"
-         "fieldset{border:1px solid #ccc;border-radius:.4rem;margin-top:1rem}</style></head><body>" +
-         body + "</body></html>";
+  return PAGE_HEAD + ("Configuración del nodo " + escapeHtml(nodeId_)) + "</div></div></header>" + body + "</main></body></html>";
 }
 
 std::string ConfigPortal::form(const std::string& error) const {
   const bool hasWifiPass = !current_.wifiPassword.empty();
   const bool hasMqttPass = !current_.mqttPassword.empty();
-  std::string b = "<h1>IntegrAlo</h1><p>Configuración del nodo <b>" + escapeHtml(nodeId_) + "</b>.</p>";
+  std::string b;
   if (!notice_.empty()) b += "<div class=\"msg\">" + escapeHtml(notice_) + "</div>";
   if (!error.empty()) b += "<div class=\"msg\">" + escapeHtml(error) + "</div>";
   b += "<form method=\"post\" action=\"/save\"><fieldset><legend>Red Wi-Fi</legend>"
        "<label>Red<select name=\"ssid\"><option value=\"\">Elige una red</option>" +
-       networks_ + "</select></label><a href=\"/scan\">Buscar redes otra vez</a>"
+       networks_ + "</select></label><a href=\"/scan\">&#8635; Buscar redes otra vez</a>"
        "<label>Otra red <small>(si no aparece en la lista)</small><input name=\"other\" autocapitalize=\"none\"></label>"
        "<label>Contraseña del Wi-Fi<input name=\"wpass\" type=\"password\"" +
        (hasWifiPass ? " placeholder=\"Sin cambios\"" : "") +
@@ -279,10 +298,10 @@ void ConfigPortal::handleSave() {
   }
   current_ = next;
   server.send(200, "text/html; charset=utf-8",
-              page("<h1>Configuración guardada</h1><p>La placa se reinicia y se conecta a la red <b>" + escapeHtml(next.wifiSsid) +
+              page("<fieldset><legend>Configuración guardada</legend><p>La placa se reinicia y se conecta a la red <b>" + escapeHtml(next.wifiSsid) +
                    "</b>.</p><p>Vuelve a tu Wi-Fi de siempre y abre la app IntegrAlo: el nodo <b>" + escapeHtml(nodeId_) +
                    "</b> aparecerá en «Pendientes de aprobación».</p><p><small>Si algo falla, la red " + escapeHtml(apName_) +
-                   " volverá a aparecer con el motivo.</small></p>")
+                   " volverá a aparecer con el motivo.</small></p></fieldset>")
                   .c_str());
   saved_ = true;
 }
