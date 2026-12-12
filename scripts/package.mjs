@@ -157,6 +157,18 @@ copyApp('server');
 
 const web = join(ROOT, 'apps', 'client', 'dist');
 if (existsSync(join(web, 'index.html'))) {
+  // The export embeds the app's configuration, version included, as Metro had it: a stale
+  // bundler cache once shipped a 0.3.0 installer whose app said 0.2.0. Refuse such an export.
+  const appVersion = readJson(join(ROOT, 'apps', 'client', 'app.json')).expo.version;
+  const bundles = join(web, '_expo', 'static', 'js', 'web');
+  const embedded = readdirSync(bundles)
+    .filter((f) => f.endsWith('.js'))
+    .flatMap((f) => [...readFileSync(join(bundles, f), 'utf8').matchAll(/\\?"slug\\?":\\?"integralo\\?",\\?"scheme\\?":\\?"integralo\\?",\\?"version\\?":\\?"([^"\\]+)/g)].map((m) => m[1]));
+  if (embedded.length === 0 || embedded.some((v) => v !== appVersion)) {
+    console.error(`The web export says version ${embedded.join(', ') || '(none found)'}, app.json says ${appVersion}.`);
+    console.error('Export it again: pnpm --filter @integralo/client export:web (it clears the bundler cache).');
+    process.exit(1);
+  }
   // The export keeps expo-router's own icons (error and site-map screens, which the app does
   // not use) under assets/__node_modules/.pnpm/<very long name>/…: paths over Windows' 260
   // characters once installed, which the installer cannot handle. They are left out.

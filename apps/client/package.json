@@ -51,7 +51,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "web:assets": "node scripts/copy-zxing-wasm.mjs",
-    "export:web": "node scripts/copy-zxing-wasm.mjs && expo export --platform web",
+    "export:web": "node scripts/copy-zxing-wasm.mjs && expo export --platform web --clear",
     "typecheck": "tsc --noEmit",
     "eas-build-post-install": "pnpm --filter @integralo/contract build"
   },
