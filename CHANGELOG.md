@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/bleach41/IntegrAlo/compare/v0.3.0...v0.3.1) (2026-12-12)
+
+
+### Correcciones
+
+* **build:** export the web app without the bundler cache and refuse an export with another version ([6fcd6d5](https://github.com/bleach41/IntegrAlo/commit/6fcd6d52cfd3ff6cc7194a983a674fc4d92a7977))
+* **server:** export the whole CSV window in batches instead of stopping at 200 000 rows ([72509a4](https://github.com/bleach41/IntegrAlo/commit/72509a416ab287f27acd632c8e7dcfb8a400d654))
+
 ## [0.3.0](https://github.com/bleach41/IntegrAlo/compare/v0.2.0...v0.3.0) (2026-12-12)
 
 
