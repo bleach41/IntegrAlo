@@ -92,7 +92,23 @@ export interface PanelStatus {
   appUrl: string;
   qrSvg: string | null;
   nodeAccount: { username: string; password: string; port: number };
+  /** QR that fills the ESP32 portal with the server data; null without a local network address. */
+  nodeSetup: { url: string; qrSvg: string } | null;
   logs: string[];
+}
+
+/** Address of the ESP32 configuration portal (firmware/src/esp32/provisioning.cpp, AP_IP). */
+const PORTAL_URL = 'http://4.3.2.1/';
+
+/**
+ * The text of the ESP32 setup QR: the portal's address with the server data after '#'
+ * (h host, p port, u user, k password). The portal page reads it from its own address or from
+ * its "Código de configuración" field. After '#', the data is never sent to the board in the
+ * request nor kept in its log; the board receives it only with the form, as when typed.
+ */
+export function nodeSetupUrl(host: string, port: number, username: string, password: string): string {
+  const data = new URLSearchParams({ h: host, p: String(port), u: username, k: password });
+  return `${PORTAL_URL}#${data.toString()}`;
 }
 
 async function status(ctx: PanelContext): Promise<PanelStatus> {
@@ -115,8 +131,16 @@ async function status(ctx: PanelContext): Promise<PanelStatus> {
       ? qrSvg(buildPairingPayload({ name: health.name, publicKey: health.publicKey, addresses }))
       : null,
     nodeAccount: { ...ctx.nodeAccount, port: ctx.brokerPort },
+    nodeSetup: setup(hosts, ctx),
     logs: ctx.logs(),
   };
+}
+
+function setup(hosts: HostAddress[], ctx: PanelContext): PanelStatus['nodeSetup'] {
+  const lan = hosts.find((h) => h.kind === 'lan');
+  if (!lan) return null;
+  const url = nodeSetupUrl(lan.address, ctx.brokerPort, ctx.nodeAccount.username, ctx.nodeAccount.password);
+  return { url, qrSvg: qrSvg(url) };
 }
 
 async function coreHealth(port: number): Promise<ServerHealth | null> {

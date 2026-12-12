@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { aclFile, mosquittoConfig } from './broker';
 import { addressKind, hostAddresses } from './net';
+import { nodeSetupUrl } from './panel';
 import { defaultSettings, newPassword } from './settings';
 
 test('generated passwords are random and long enough', () => {
@@ -55,4 +56,11 @@ test('VPN and virtual adapters are recognised by name, MAC or netmask', () => {
   assert.equal(addressKind('VirtualBox Host-Only Network', { ...lan, address: '192.168.56.1' }), 'virtual');
   assert.equal(addressKind('Ethernet 4', { ...lan, mac: '00:50:56:c0:00:08' }), 'virtual');
   assert.equal(addressKind('docker0', { ...lan, address: '172.17.0.1', mac: '02:42:ac:11:00:02' }), 'virtual');
+});
+
+test('the ESP32 setup code carries the server data after # with the characters escaped', () => {
+  const url = nodeSetupUrl('192.168.1.101', 1883, 'integralo-node', 'Gm9z&k=x#_+ ');
+  assert.ok(url.startsWith('http://4.3.2.1/#'));
+  const data = new URLSearchParams(url.slice(url.indexOf('#') + 1));
+  assert.deepEqual(Object.fromEntries(data), { h: '192.168.1.101', p: '1883', u: 'integralo-node', k: 'Gm9z&k=x#_+ ' });
 });
