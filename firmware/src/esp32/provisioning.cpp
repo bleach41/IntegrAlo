@@ -236,7 +236,23 @@ input,select{display:block;width:100%;margin-top:.35rem;padding:.7rem .75rem;fon
 input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}a{color:var(--accent);display:inline-block;margin-top:.5rem;font-size:.9rem;text-decoration:none}
 button{width:100%;margin-top:.4rem;padding:.85rem;font:inherit;font-weight:600;color:var(--on-btn);background:var(--btn);border:0;border-radius:999px}
 .msg{padding:.75rem .9rem;margin:0 0 1rem;border:1px solid var(--danger);border-radius:12px;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
-b{color:var(--ink)}</style></head><body><main><header><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="20" fill="url(#g)"/><g stroke="#fff" stroke-width="4.5"><line x1="50" y1="53" x2="50" y2="26"/><line x1="50" y1="53" x2="73.4" y2="66.5"/><line x1="50" y1="53" x2="26.6" y2="66.5"/></g><g fill="#fff"><circle cx="50" cy="53" r="11.5"/><circle cx="50" cy="26" r="7.5"/><circle cx="73.4" cy="66.5" r="7.5"/><circle cx="26.6" cy="66.5" r="7.5"/></g><circle cx="50" cy="53" r="5.2" fill="#0a966b"/></svg><div><h1>Integr<span>Alo</span></h1><div class="sub">)HTML";
+b{color:var(--ink)}.ok{color:var(--accent);font-size:.9rem}p.sub,p.ok{margin:.6rem 0 0}</style></head><body><main><header><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="20" fill="url(#g)"/><g stroke="#fff" stroke-width="4.5"><line x1="50" y1="53" x2="50" y2="26"/><line x1="50" y1="53" x2="73.4" y2="66.5"/><line x1="50" y1="53" x2="26.6" y2="66.5"/></g><g fill="#fff"><circle cx="50" cy="53" r="11.5"/><circle cx="50" cy="26" r="7.5"/><circle cx="73.4" cy="66.5" r="7.5"/><circle cx="26.6" cy="66.5" r="7.5"/></g><circle cx="50" cy="53" r="5.2" fill="#0a966b"/></svg><div><h1>Integr<span>Alo</span></h1><div class="sub">)HTML";
+
+/**
+ * Fills the server fields from the "Código para el ESP32" of the server panel
+ * (apps/supervisor/src/panel.ts, nodeSetupUrl): http://4.3.2.1/#h=host&p=port&u=user&k=password.
+ * It reads the code pasted in the field or, if the phone opened the link, the page's own
+ * address, which it then clears so the password does not stay in the address bar.
+ */
+constexpr const char* CODE_SCRIPT = R"JS(<script>(function(){
+var f=document.forms[0],m=document.getElementById('code-msg');
+function load(t){var i=t.indexOf('#'),q=new URLSearchParams(i<0?t.trim():t.slice(i+1));
+if(!q.get('h')||!q.get('u')){m.className='sub';m.textContent=t.trim()?'Este código no es el del panel del servidor IntegrAlo.':'';return false}
+f.host.value=q.get('h');f.port.value=q.get('p')||'1883';f.user.value=q.get('u');f.mpass.value=q.get('k')||'';
+m.className='ok';m.textContent='Datos del servidor cargados ('+q.get('h')+':'+f.port.value+'). Elige la red Wi-Fi y escribe su contraseña.';return true}
+document.getElementById('code').addEventListener('input',function(e){load(e.target.value)});
+if(location.hash.length>1&&load(location.hash))history.replaceState(null,'',location.pathname);
+})();</script>)JS";
 
 std::string ConfigPortal::page(const std::string& body) const {
   return PAGE_HEAD + ("Configuración del nodo " + escapeHtml(nodeId_)) + "</div></div></header>" + body + "</main></body></html>";
@@ -248,7 +264,10 @@ std::string ConfigPortal::form(const std::string& error) const {
   std::string b;
   if (!notice_.empty()) b += "<div class=\"msg\">" + escapeHtml(notice_) + "</div>";
   if (!error.empty()) b += "<div class=\"msg\">" + escapeHtml(error) + "</div>";
-  b += "<form method=\"post\" action=\"/save\"><fieldset><legend>Red Wi-Fi</legend>"
+  b += "<form method=\"post\" action=\"/save\"><fieldset><legend>Código de configuración</legend>"
+       "<label>Código para el ESP32 <small>(del panel del servidor; rellena los datos del servidor)</small>"
+       "<input id=\"code\" autocapitalize=\"none\" autocomplete=\"off\" placeholder=\"Pega aquí el código copiado\"></label>"
+       "<p id=\"code-msg\" class=\"sub\"></p></fieldset><fieldset><legend>Red Wi-Fi</legend>"
        "<label>Red<select name=\"ssid\"><option value=\"\">Elige una red</option>" +
        networks_ + "</select></label><a href=\"/scan\">&#8635; Buscar redes otra vez</a>"
        "<label>Otra red <small>(si no aparece en la lista)</small><input name=\"other\" autocapitalize=\"none\"></label>"
@@ -261,6 +280,7 @@ std::string ConfigPortal::form(const std::string& error) const {
        std::to_string(current_.serverPort) + "\"></label><label>Usuario de los nodos<input name=\"user\" autocapitalize=\"none\" value=\"" +
        escapeHtml(current_.mqttUser) + "\"></label><label>Contraseña de los nodos<input name=\"mpass\" type=\"password\"" +
        (hasMqttPass ? " placeholder=\"Sin cambios\"" : "") + "></label></fieldset><button type=\"submit\">Guardar y conectar</button></form>";
+  b += CODE_SCRIPT;
   return page(b);
 }
 
