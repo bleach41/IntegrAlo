@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/bleach41/IntegrAlo/compare/v0.2.0...v0.3.0) (2026-12-12)
+
+
+### Novedades
+
+* **client:** about section with the app version, documentation links and an update check ([f3bf1a5](https://github.com/bleach41/IntegrAlo/commit/f3bf1a5ef16c00fa524e22d059d14e86ecfaba03))
+* **firmware:** fill the server data from the panel's setup code ([c2c923d](https://github.com/bleach41/IntegrAlo/commit/c2c923d33b03e0066bf0664ce703b491558be544))
+* **supervisor:** mark the local network address to write in the ESP32 on the server panel ([ff25e15](https://github.com/bleach41/IntegrAlo/commit/ff25e15e75710c990b2e2bc14a71834f364ac42a))
+* **supervisor:** show a QR on the server panel that fills the ESP32 portal ([829b5f3](https://github.com/bleach41/IntegrAlo/commit/829b5f36a87376054d12783ec2f84d9da672edc8))
+
+
+### Correcciones
+
+* **client:** spin the refresh icon while checking for updates instead of replacing the button ([41d7c08](https://github.com/bleach41/IntegrAlo/commit/41d7c0881cf8f1b0141ad23d51d0ca8b6f14d7e6))
+* **firmware:** open the configuration portal by itself and explain the node port ([36300e7](https://github.com/bleach41/IntegrAlo/commit/36300e73731a12da3db8aa593e069ab57019e571))
+* **firmware:** serve the portal at 4.3.2.1 so Android opens it, with the app's look ([3592968](https://github.com/bleach41/IntegrAlo/commit/3592968325efb3b5ee43ec6ab8764d8715fa0dea))
+* **supervisor:** set the panel's note on other addresses in the text font ([14a570a](https://github.com/bleach41/IntegrAlo/commit/14a570a23a851d06235a1e2320956a2c633c7c4b))
+
 ## [0.2.0](https://github.com/bleach41/IntegrAlo/compare/v0.1.0...v0.2.0) (2026-12-01)
 
 
