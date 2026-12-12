@@ -6,6 +6,7 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { DatabaseService } from '../database/database.service';
 import { MqttService } from '../mqtt/mqtt.service';
 import { NodesService } from '../nodes/nodes.service';
+import { readTelemetryBatches } from './export';
 
 import type { TelemetrySample } from '@integralo/contract';
 
@@ -50,6 +51,11 @@ export class TelemetryService implements OnModuleInit, OnModuleDestroy {
       )
       .all(nodeId, from, to, limit) as Array<{ received_at: number; seq: number; values_json: string }>;
     return rows.map((r) => ({ receivedAt: r.received_at, seq: r.seq, values: JSON.parse(r.values_json) }));
+  }
+
+  /** Every reading of the window, oldest first, in batches (for the CSV download). */
+  batches(nodeId: string, from: number, to: number): Generator<TelemetrySample[]> {
+    return readTelemetryBatches(this.database.db, nodeId, from, to);
   }
 
   latest(nodeId: string): TelemetrySample | null {

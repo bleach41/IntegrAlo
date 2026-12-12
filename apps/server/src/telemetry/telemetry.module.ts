@@ -6,14 +6,12 @@ import { parseBody } from '../common/json';
 import { NodesModule } from '../nodes/nodes.module';
 import { NodesService } from '../nodes/nodes.service';
 import { ModuleRegistryService } from '../registry/module-registry.service';
-import { telemetryToCsv } from './csv';
 import { downsample } from './downsample';
+import { CsvOutput, writeTelemetryCsv } from './export';
 import { TelemetryService } from './telemetry.service';
 
-const EXPORT_MAX_ROWS = 200_000;
-
-/** The part of the HTTP response used to name the downloaded file. */
-interface DownloadResponse {
+/** The part of the HTTP response the download uses: headers, then the CSV written in batches. */
+interface DownloadResponse extends CsvOutput {
   setHeader(name: string, value: string): void;
 }
 
@@ -51,18 +49,20 @@ class TelemetryController {
     return downsample(this.telemetry.query(id, start, end, CHART_SOURCE_MAX_ROWS), start, end, points);
   }
 
-  /** CSV download (RF-13); by default, the last 24 hours. */
+  /**
+   * CSV download (RF-13); by default, the last 24 hours. The whole window, however long:
+   * the file is written in batches, oldest reading first, without holding it all in memory.
+   */
   @RequirePermission(PERMISSIONS.telemetryRead)
   @Get('export.csv')
-  exportCsv(@Param('id') id: string, @Query() query: unknown, @Res({ passthrough: true }) res: DownloadResponse) {
+  async exportCsv(@Param('id') id: string, @Query() query: unknown, @Res() res: DownloadResponse): Promise<void> {
     const node = this.nodes.get(id);
     const { from, to } = parseBody(QuerySchema, query);
     const end = to ?? Date.now();
-    const samples = this.telemetry.query(id, from ?? end - 86_400_000, end, EXPORT_MAX_ROWS);
     const variables = this.registry.get(node.module)?.variables.map((v) => v.key) ?? [];
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${id}_${new Date(end).toISOString().slice(0, 10)}.csv"`);
-    return telemetryToCsv(samples, variables);
+    await writeTelemetryCsv(res, this.telemetry.batches(id, from ?? end - 86_400_000, end), variables);
   }
 
   @RequirePermission(PERMISSIONS.telemetryRead)
