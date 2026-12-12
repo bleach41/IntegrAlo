@@ -42,7 +42,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
               Descargar
             </LinkButton>
           ) : (
-            <span class="dl-unavailable">Aún no disponible</span>
+            <span class="dl-unavailable">{platform.unavailable ?? 'Aún no disponible'}</span>
           )}
         </div>
         <ul class="dl-req">

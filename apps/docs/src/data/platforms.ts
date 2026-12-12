@@ -14,6 +14,8 @@ export interface Platform {
   assetPattern: RegExp;
   requirements: string[];
   guide: { label: string; link: string };
+  /** Shown instead of the button while the release has no such file. */
+  unavailable?: string;
 }
 
 export const PLATFORMS: Platform[] = [
@@ -45,9 +47,15 @@ export const PLATFORMS: Platform[] = [
     id: 'esp32',
     title: 'Firmware para ESP32',
     icon: 'seti:c',
-    kind: 'Archivo .bin',
+    kind: 'Se compila desde el código',
+    // No .bin is published: the firmware is built and flashed with the repository's script.
     assetPattern: /\.bin$/i,
-    requirements: ['Placa ESP32 con Wi-Fi en la misma red que el servidor.'],
-    guide: { label: 'Cargar el firmware', link: '/firmware/esp32/' },
+    requirements: [
+      'Placa ESP32 DevKit y un cable USB de datos.',
+      'En el PC, el código del repositorio y arduino-cli con el núcleo Arduino-ESP32 3.x.',
+      'La placa, con Wi-Fi en la misma red que el servidor.',
+    ],
+    guide: { label: 'Compilar y grabar el firmware', link: '/firmware/esp32/#grabar-el-firmware' },
+    unavailable: 'Sin archivo descargable',
   },
 ];

@@ -50,7 +50,9 @@ Del nodo al servidor, retenido. Se publica en cada conexión y reconexión.
 | `uptimeMs` | Milisegundos desde que arrancó el nodo. |
 
 Un nodo que se anuncia por primera vez queda **pendiente de aprobación**: el servidor no guarda sus
-lecturas ni le envía órdenes hasta que alguien de ingeniería lo aprueba.
+lecturas ni le envía órdenes hasta que alguien de ingeniería lo aprueba. El nodo no recibe ningún
+aviso de la aprobación: publica su telemetría desde que se conecta y el servidor la descarta
+mientras esté pendiente.
 
 ### `status`: en línea o fuera de línea
 

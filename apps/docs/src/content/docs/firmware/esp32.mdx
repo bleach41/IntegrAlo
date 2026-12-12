@@ -10,8 +10,9 @@ import NodeAnatomy from '../../../components/NodeAnatomy.astro';
 :::note[Probado en una placa real]
 El firmware se probó el 1 de diciembre de 2026 con un ESP32 DevKit de ELEGOO (USB-C, chip
 USB-serie CP2102): se grabó, se configuró desde el móvil y la plataforma recibió su telemetría y
-confirmó sus órdenes. Sin placa, el nodo simulado (`pnpm sim-node`) se comporta como un ESP32 y
-permite probar la plataforma igual.
+confirmó sus órdenes. Sin placa hay dos alternativas: el nodo simulado en TypeScript
+(`pnpm sim-node`), que se comporta como un ESP32, o el mismo firmware C++ compilado para el PC
+([instrucciones](https://github.com/bleach41/IntegrAlo/blob/main/firmware/README.md#compilar-y-probar-en-el-pc)).
 :::
 
 ## Anatomía del nodo
@@ -54,12 +55,22 @@ Si no aparece nada al conectarla, el cable solo sirve para cargar: hace falta un
    dirección es la marcada «Red local»; las de una VPN o de un adaptador virtual (WSL, Hyper-V)
    no sirven. El puerto es el de los nodos, 1883, no el 4100 de la app.
 4. **Vuelve a tu Wi-Fi y abre la app.** La placa se reinicia, se conecta y aparece en
-   «Pendientes de aprobación». El LED queda encendido fijo.
+   «Pendientes de aprobación». El LED queda encendido fijo. La placa no sabe si está aprobada:
+   publica sus lecturas desde que se conecta, pero el servidor no las guarda ni le envía órdenes
+   hasta que la apruebes.
 
 Si la primera conexión falla (contraseña del Wi-Fi incorrecta, cuenta rechazada o servidor no
 encontrado), la placa vuelve a abrir su red y la página muestra el motivo. Una vez que se ha
 conectado bien, los fallos solo se reintentan: tras un corte de corriente, un router que tarda en
 arrancar nunca la devuelve a la página de configuración.
+
+:::caution[Una VPN en el PC del servidor puede bloquear la placa]
+Algunas VPN cortan el tráfico de la red local mientras están activas, o incluso después, si tienen
+un bloqueo de emergencia (*kill switch*). Entonces la placa sigue funcionando, pero no llega al
+servidor y la app la muestra sin conexión. Ocurrió en las pruebas con Proton VPN: tras un corte de
+corriente, la placa tardó 16 minutos en volver porque el bloqueo de emergencia seguía activo. En el
+PC del servidor, desactiva la VPN o permite en ella las conexiones de la red local.
+:::
 
 ## Cambiar la red o el servidor
 

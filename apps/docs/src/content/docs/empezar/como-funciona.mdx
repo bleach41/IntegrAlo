@@ -20,8 +20,10 @@ desde el navegador. Toca cada pieza para ver qué hace, o reproduce los mensajes
 2. **Orden.** Desde la app se pide un cambio, por ejemplo una nueva consigna. El núcleo la registra,
    le da un identificador (`cmdId`) y la publica para ese nodo.
 3. **Confirmación.** El nodo aplica la orden y responde con el mismo `cmdId` y el estado que quedó.
-   Solo entonces la app la muestra como confirmada. Si no llega respuesta, la orden queda «sin
-   confirmar» y nunca se aplica tarde.
+   Solo entonces la app la muestra como confirmada. Si la respuesta no llega en 5 s, la orden
+   queda «sin confirmar» y el núcleo no la reenvía. La orden no lleva fecha de caducidad: si
+   llegara al nodo con retraso, este la aplicaría, y su respuesta quedaría registrada como
+   confirmación tardía. Si el nodo la recibe dos veces, reconoce el `cmdId` y no la repite.
 
 ## Si se cae la conexión
 
@@ -33,8 +35,8 @@ El botón **¿Y si se cae la conexión?** muestra qué pasa cuando la placa pier
 - El broker publica en nombre del nodo el **«último deseo»** (*Last Will*) que este le dejó al
   conectarse: `offline`. Desde ese momento la app lo muestra sin conexión y el núcleo no acepta
   órdenes para él.
-- Al volver, el nodo **se anuncia de nuevo** con una sesión limpia: la orden perdida no le llega
-  nunca, así que no se aplica tarde.
+- Al volver, el nodo **se anuncia de nuevo** con una sesión limpia: el broker no le guarda las
+  órdenes del corte, así que la orden perdida no le llega al reconectar.
 
 Si el corte es silencioso (la placa sigue encendida pero no llega al servidor), el broker la da
 por perdida cuando pasan 15 s sin noticias suyas, porque el nodo le envía un latido cada 10 s.

@@ -22,8 +22,8 @@ Cada nodo aprobado tiene una tarjeta con:
 
 Arriba aparecen los **Pendientes de aprobación**: nodos que se anunciaron en la red pero que
 todavía no se supervisan. Apruébalos solo si los reconoces; al aprobar puedes darles un nombre, por
-ejemplo «Habitación 1». Mientras un nodo está pendiente, el servidor no guarda sus lecturas ni le
-envía órdenes.
+ejemplo «Habitación 1». Mientras un nodo está pendiente, el nodo ya publica sus lecturas, pero el
+servidor no las guarda ni le envía órdenes.
 
 ## La página de un nodo
 
@@ -48,7 +48,9 @@ Gráfica de las variables en la ventana elegida: **1 h**, **6 h**, **24 h** o **
 consigna se dibuja como línea discontinua, y la salida del climatizador como una franja bajo la
 gráfica. En las ventanas largas, cada punto es el promedio de varias lecturas, y la gráfica lo
 indica. Pasa el ratón o desliza el dedo sobre ella para ver los valores exactos. **CSV** descarga
-las lecturas de la ventana para analizarlas en una hoja de cálculo o en MATLAB.
+todas las lecturas de la ventana, sin promediar y de la más antigua a la más reciente, para
+analizarlas en una hoja de cálculo o en MATLAB. Una semana con una lectura cada 2 s son unas
+300 000 filas.
 
 ### Control
 
