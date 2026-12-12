@@ -1,7 +1,7 @@
 import { BookOpen, Download, Github, History, RefreshCw } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Text, View } from 'react-native';
 import { Card, SmallButton } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { CHANGES_URL, DOCS_URL, REPO_URL, UpdateCheck, appVersion, checkForUpdate } from './updates';
@@ -9,7 +9,8 @@ import { CHANGES_URL, DOCS_URL, REPO_URL, UpdateCheck, appVersion, checkForUpdat
 /**
  * Version of the app, links to the documentation and the source code, and whether a newer
  * version has been published. The check runs once when the card is shown and again on request;
- * without Internet it only says it could not check.
+ * without Internet it only says it could not check. While it checks, only the button's icon
+ * turns: the status line keeps its height and its last text, so nothing moves.
  */
 export function AboutCard() {
   const { t } = useTranslation();
@@ -17,9 +18,16 @@ export function AboutCard() {
   const [check, setCheck] = useState<UpdateCheck | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const busyRef = useRef(false);
+
   const run = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    setCheck(await checkForUpdate());
+    // At least one visible turn, so a fast answer still shows the button reacted.
+    const [result] = await Promise.all([checkForUpdate(), new Promise((r) => setTimeout(r, 600))]);
+    setCheck(result);
+    busyRef.current = false;
     setBusy(false);
   }, []);
 
@@ -40,9 +48,7 @@ export function AboutCard() {
       </View>
 
       <View className="mt-3 border-t border-line pt-3">
-        {busy ? (
-          <Text className="text-sm text-muted">{t('about.checking')}</Text>
-        ) : check?.state === 'available' ? (
+        {check?.state === 'available' ? (
           <View>
             <Text className="text-sm font-semibold text-accent">{t('about.available', { version: check.version })}</Text>
             <View className="mt-3 flex-row flex-wrap gap-2">
@@ -55,16 +61,21 @@ export function AboutCard() {
               <SmallButton label={t('about.changes')} icon={<History size={14} color={colors.accent} />} onPress={() => open(CHANGES_URL)} />
             </View>
           </View>
-        ) : check?.state === 'latest' ? (
-          <Text className="text-sm text-ink">{t('about.latest')}</Text>
-        ) : check?.state === 'error' ? (
-          <Text className="text-sm text-warning">{t('about.error')}</Text>
-        ) : null}
-        {!busy && check?.state !== 'available' ? (
-          <View className="mt-3">
-            <SmallButton label={t('about.check')} icon={<RefreshCw size={14} color={colors.accent} />} onPress={() => void run()} />
+        ) : (
+          <View>
+            {/* One reserved line: empty until the first answer, then the last answer. */}
+            <Text className={`min-h-5 text-sm ${check?.state === 'error' ? 'text-warning' : 'text-ink'}`}>
+              {check?.state === 'latest' ? t('about.latest') : check?.state === 'error' ? t('about.error') : ''}
+            </Text>
+            <View className="mt-3">
+              <SmallButton
+                label={t('about.check')}
+                icon={<SpinningIcon spinning={busy} color={colors.accent} />}
+                onPress={() => void run()}
+              />
+            </View>
           </View>
-        ) : null}
+        )}
       </View>
 
       <View className="mt-3 flex-row flex-wrap gap-2 border-t border-line pt-3">
@@ -72,5 +83,28 @@ export function AboutCard() {
         <SmallButton label={t('about.source')} icon={<Github size={14} color={colors.accent} />} onPress={() => open(REPO_URL)} />
       </View>
     </Card>
+  );
+}
+
+/** The refresh icon, turning while a check is in progress. */
+function SpinningIcon({ spinning, color }: { spinning: boolean; color: string }) {
+  const turn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!spinning) return;
+    turn.setValue(0);
+    const loop = Animated.loop(
+      Animated.timing(turn, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      turn.setValue(0);
+    };
+  }, [spinning, turn]);
+  const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <RefreshCw size={14} color={color} />
+    </Animated.View>
   );
 }

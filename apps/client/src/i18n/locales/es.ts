@@ -186,7 +186,6 @@ const es = {
   about: {
     title: 'Acerca de IntegrAlo',
     version: 'Versión de la app',
-    checking: 'Buscando actualizaciones…',
     latest: 'Tienes la última versión.',
     available: 'Hay una versión nueva: {{version}}',
     download: 'Descargar {{version}}',

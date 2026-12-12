@@ -188,7 +188,6 @@ const en: typeof es = {
   about: {
     title: 'About IntegrAlo',
     version: 'App version',
-    checking: 'Checking for updates…',
     latest: 'You have the latest version.',
     available: 'A new version is available: {{version}}',
     download: 'Download {{version}}',
