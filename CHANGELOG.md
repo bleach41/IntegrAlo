@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2](https://github.com/bleach41/IntegrAlo/compare/v0.3.1...v0.3.2) (2026-12-13)
+
+
+### Correcciones
+
+* **client:** change server and sign out at once, without waiting for the server ([5e49e6c](https://github.com/bleach41/IntegrAlo/commit/5e49e6c942ca05534c92f9e5fd84b6eb1195362a))
+* **client:** one screen change on sign-in, and nothing kept from a closed session ([6bfe2f7](https://github.com/bleach41/IntegrAlo/commit/6bfe2f7280426ff4e5cdbff45f58eac3f6442a59))
+
 ## [0.3.1](https://github.com/bleach41/IntegrAlo/compare/v0.3.0...v0.3.1) (2026-12-12)
 
 
