@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ArrowLeftRight, LogOut, Server, UserRound } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -19,16 +18,15 @@ export default function SettingsScreen() {
   const logout = useSession((s) => s.logout);
   const forgetServer = useSession((s) => s.forgetServer);
 
-  async function signOut() {
-    await logout();
-    router.replace('/login');
+  // The layout's guards open the sign-in or connect screen as soon as the session changes;
+  // navigating here as well showed that screen two or three times.
+  function signOut() {
+    void logout();
   }
 
   /** Closes the session on this server and goes back to choosing one (QR, search or address). */
-  async function changeServer() {
-    await logout();
-    await forgetServer();
-    router.replace('/connect');
+  function changeServer() {
+    void forgetServer();
   }
 
   // Custom roles created later have no translation: their id is shown instead.

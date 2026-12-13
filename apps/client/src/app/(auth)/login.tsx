@@ -33,9 +33,9 @@ export default function LoginScreen() {
     }
   }
 
-  async function changeServer() {
-    await forgetServer();
-    router.replace('/connect');
+  // Without a server this screen redirects to the connect screen by itself.
+  function changeServer() {
+    void forgetServer();
   }
 
   return (

@@ -36,9 +36,11 @@ interface SessionState {
   /** The paired server, already verified, now answers at another address: use it from now on. */
   moveServer(serverUrl: string): Promise<void>;
   forgetPairing(): Promise<void>;
+  /** Signs out and forgets the server; the navigation guards then open the connect screen. */
   forgetServer(): Promise<void>;
   setup(username: string, password: string): Promise<void>;
   login(username: string, password: string): Promise<void>;
+  /** Signs out; the navigation guards then open the sign-in screen. */
   logout(): Promise<void>;
 }
 
@@ -145,9 +147,12 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   async forgetServer() {
+    const { serverUrl, token } = get();
+    // One state change, made first: the screen changes at once and only once.
+    set({ serverUrl: null, token: null, user: null, needsSetup: false });
+    revokeInBackground(serverUrl, token);
     await storage.set(SERVER_KEY, null);
     await forget();
-    set({ serverUrl: null, token: null, user: null, needsSetup: false });
   },
 
   async setup(username, password) {
@@ -170,13 +175,21 @@ export const useSession = create<SessionState>((set, get) => ({
 
   async logout() {
     const { serverUrl, token } = get();
-    if (serverUrl && token) {
-      await apiRequest(serverUrl, 'POST', '/auth/logout', { token }).catch(() => undefined);
-    }
-    await forget();
     set({ token: null, user: null });
+    revokeInBackground(serverUrl, token);
+    await forget();
   },
 }));
+
+/**
+ * Ends the session on the server without waiting for it: leaving must not depend on its
+ * answer, which takes up to the request timeout when the server is slow or unreachable.
+ * The token is already deleted on this device either way.
+ */
+function revokeInBackground(serverUrl: string | null, token: string | null): void {
+  if (!serverUrl || !token) return;
+  void apiRequest(serverUrl, 'POST', '/auth/logout', { token }).catch(() => undefined);
+}
 
 async function forget(): Promise<void> {
   await storage.set(TOKEN_KEY, null);
