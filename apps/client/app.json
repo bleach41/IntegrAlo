@@ -36,7 +36,7 @@
     },
     "android": {
       "package": "cu.cujae.integralo",
-      "versionCode": 4,
+      "versionCode": 5,
       "permissions": [
         "android.permission.CAMERA"
       ],
