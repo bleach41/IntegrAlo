@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native';
@@ -24,8 +24,8 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
+      // Signed in, the auth layout opens the main area by itself.
       await login(username, password);
-      router.replace('/');
     } catch (err) {
       setError(loginError(err));
     } finally {

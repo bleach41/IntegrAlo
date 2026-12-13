@@ -22,6 +22,16 @@ export default function RootLayout() {
     void hydrate();
   }, [loadPreferences, hydrate]);
 
+  // The cache holds one session's data (nodes, alarms, readings): when the session ends,
+  // drop it, so another server or user never shows the previous one's data, even briefly.
+  useEffect(
+    () =>
+      useSession.subscribe((state, previous) => {
+        if (previous.token && !state.token) queryClient.clear();
+      }),
+    [queryClient],
+  );
+
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>

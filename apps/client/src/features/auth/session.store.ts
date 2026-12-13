@@ -159,18 +159,16 @@ export const useSession = create<SessionState>((set, get) => ({
     const { serverUrl } = get();
     if (!serverUrl) return;
     await apiRequest(serverUrl, 'POST', '/setup', { body: { username, password } });
-    set({ needsSetup: false });
-    await get().login(username, password);
+    // Signed in before leaving the setup state, and both in one change: otherwise the guards
+    // showed the sign-in screen for a moment between the two.
+    const session = await signIn(serverUrl, username, password);
+    set({ needsSetup: false, ...session });
   },
 
   async login(username, password) {
     const { serverUrl } = get();
     if (!serverUrl) return;
-    const { token } = await apiRequest<{ token: string }>(serverUrl, 'POST', '/auth/login', { body: { username, password } });
-    const user = await apiRequest<SessionUser>(serverUrl, 'GET', '/auth/me', { token });
-    await storage.set(TOKEN_KEY, token);
-    await storage.set(USER_KEY, JSON.stringify(user));
-    set({ token, user });
+    set(await signIn(serverUrl, username, password));
   },
 
   async logout() {
@@ -186,6 +184,15 @@ export const useSession = create<SessionState>((set, get) => ({
  * answer, which takes up to the request timeout when the server is slow or unreachable.
  * The token is already deleted on this device either way.
  */
+/** Opens a session on the server and saves it on this device. */
+async function signIn(serverUrl: string, username: string, password: string): Promise<{ token: string; user: SessionUser }> {
+  const { token } = await apiRequest<{ token: string }>(serverUrl, 'POST', '/auth/login', { body: { username, password } });
+  const user = await apiRequest<SessionUser>(serverUrl, 'GET', '/auth/me', { token });
+  await storage.set(TOKEN_KEY, token);
+  await storage.set(USER_KEY, JSON.stringify(user));
+  return { token, user };
+}
+
 function revokeInBackground(serverUrl: string | null, token: string | null): void {
   if (!serverUrl || !token) return;
   void apiRequest(serverUrl, 'POST', '/auth/logout', { token }).catch(() => undefined);

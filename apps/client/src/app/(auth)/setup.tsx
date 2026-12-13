@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Brand, Button, Card, ErrorText, Field, Screen, Title } from '@/components/ui';
@@ -29,8 +29,8 @@ export default function SetupScreen() {
     setBusy(true);
     setError(null);
     try {
+      // Signed in, the auth layout opens the main area by itself.
       await setup(username, password);
-      router.replace('/');
     } catch (err) {
       setError(setupError(err));
     } finally {

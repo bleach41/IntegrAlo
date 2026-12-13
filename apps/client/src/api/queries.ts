@@ -39,7 +39,9 @@ export function useApi() {
       try {
         return await apiRequest<T>(serverUrl, method, path, { body, token });
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) void logout();
+        // Only if this request belonged to the current session: a late answer from a session
+        // already closed (the user changed server meanwhile) must not end the new one.
+        if (err instanceof ApiError && err.status === 401 && useSession.getState().token === token) void logout();
         throw err;
       }
     },
